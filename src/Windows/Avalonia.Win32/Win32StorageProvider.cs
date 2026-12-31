@@ -119,7 +119,7 @@ namespace Avalonia.Win32
                 {
                     var clsid = isOpenFile ? UnmanagedMethods.ShellIds.OpenFileDialog : UnmanagedMethods.ShellIds.SaveFileDialog;
                     var iid = UnmanagedMethods.ShellIds.IFileDialog;
-                    var frm = UnmanagedMethods.CreateInstance<IFileDialog>(in clsid, in iid);
+                    using var frm = UnmanagedMethods.CreateInstance<IFileDialog>(in clsid, in iid);
 
                     var options = frm.Options;
                     options |= DefaultDialogOptions;
@@ -183,7 +183,7 @@ namespace Avalonia.Win32
                         if (UnmanagedMethods.SHCreateItemFromParsingName(folderPath, IntPtr.Zero, ref riid, out var directoryShellItem)
                             == (uint)UnmanagedMethods.HRESULT.S_OK)
                         {
-                            var proxy = MicroComRuntime.CreateProxyFor<IShellItem>(directoryShellItem, true);
+                            using var proxy = MicroComRuntime.CreateProxyFor<IShellItem>(directoryShellItem, true);
                             frm.SetFolder(proxy);
                             frm.SetDefaultFolder(proxy);
                         }
@@ -206,13 +206,13 @@ namespace Avalonia.Win32
                     if (allowMultiple)
                     {
                         using var fileOpenDialog = frm.QueryInterface<IFileOpenDialog>();
-                        var shellItemArray = fileOpenDialog.Results;
+                        using var shellItemArray = fileOpenDialog.Results;
                         var count = shellItemArray.Count;
 
                         var results = new List<TStorageItem>();
                         for (int i = 0; i < count; i++)
                         {
-                            var shellItem = shellItemArray.GetItemAt(i);
+                            using var shellItem = shellItemArray.GetItemAt(i);
                             if (GetParsingName(shellItem) is { } selected)
                             {
                                 results.Add(convert(selected));
@@ -221,10 +221,13 @@ namespace Avalonia.Win32
 
                         result = results;
                     }
-                    else if (frm.Result is { } shellItem
-                        && GetParsingName(shellItem) is { } singleResult)
+                    else
                     {
-                        result = [convert(singleResult)];
+                        using var shellItem = frm.Result;
+                        if (shellItem is not null && GetParsingName(shellItem) is { } singleResult)
+                        {
+                            result = [convert(singleResult)];
+                        }
                     }
 
                     tcs.SetResult((result, typeIndex));
